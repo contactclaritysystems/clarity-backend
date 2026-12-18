@@ -88,8 +88,14 @@ async def extract_intent(instruction: str, user_name: str) -> dict:
     return json.loads(response.choices[0].message.content)
 
 
+_CIVILITY_PREFIX_RE = re.compile(
+    r"^(mr|mme|mlle|m|monsieur|madame|mademoiselle)\.?\s+"
+)
+
+
 def _norm_name(s: str) -> str:
-    """Normalise pour comparaison (minuscules, sans accents basiques, espaces simples)."""
+    """Normalise pour comparaison (minuscules, sans accents basiques, espaces simples,
+    sans prefixe de civilite M./Mme/Mr/Monsieur/Madame/Mademoiselle)."""
     if not s:
         return ""
     s = s.lower().strip()
@@ -102,7 +108,9 @@ def _norm_name(s: str) -> str:
         ("ç", "c"), ("ÿ", "y"),
     ):
         s = s.replace(a, b)
-    return " ".join(s.split())
+    s = " ".join(s.split())
+    s = _CIVILITY_PREFIX_RE.sub("", s)
+    return s
 
 
 def _first(s: str) -> str:
@@ -190,6 +198,8 @@ Règles STRICTES de mise en page :
 - Jamais "l'utilisateur"
 - Respecte le ton demandé
 - N'invente JAMAIS de dates, montants, lieux ou détails non fournis dans le contenu
+- Ne PERDS jamais une information donnée dans la dictée (ex: "le portail est prêt", un lieu, une contrainte) : même en résumant en 1 à 3 phrases, chaque fait mentionné doit apparaître dans le mail
+- Point de vue : les détails qui concernent le DESTINATAIRE (son objet, sa situation, ce qui lui appartient) restent à SA personne ("votre portail est prêt"), ne bascule JAMAIS un fait qui concerne le destinataire à la première personne de l'utilisateur ("mon portail est prêt" serait FAUX dans ce cas)
 - Auto-correction en cours de dictée : si l'utilisateur se reprend ("non plutôt", "en fait", "pardon je voulais dire", "euh non") sur une date, heure, nom ou détail, utilise UNIQUEMENT la valeur CORRIGÉE (la dernière dite), jamais l'ancienne. Ex: "vers 9h, non plutôt vers 10h" → retiens 10h, ne mentionne jamais 9h.
 - Si les dates de congés ne sont pas précisées, demande-les implicitement ou reste vague ("sur la période souhaitée") SANS inventer du 10 au 14 avril
 - RDV : si l'utilisateur DONNE un créneau ("rdv demain 7h", "dit-lui mardi 8h")

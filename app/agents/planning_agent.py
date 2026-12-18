@@ -366,15 +366,24 @@ def merge_from_history(history: str) -> dict:
     return slots
 
 
+_PLANNING_CIVILITY_PREFIX_RE = re.compile(
+    r"^(mr|mme|mlle|m|monsieur|madame|mademoiselle)\.?\s+",
+    re.IGNORECASE,
+)
+
+
 def search_contacts(name: str, user_id: Optional[str] = None) -> List[dict]:
     sb = get_supabase()
     if not sb or not name:
         return []
     try:
+        # Enleve un eventuel prefixe de civilite ("M.", "Mme", "Monsieur"...)
+        # pour que "M. Dupont" retrouve bien un contact enregistre "Monsieur Dupont".
+        name_clean = _PLANNING_CIVILITY_PREFIX_RE.sub("", name.strip()).strip() or name.strip()
         query = sb.table("contacts").select("id, full_name, email, company")
         if user_id:
             query = query.eq("user_id", user_id)
-        query = query.ilike("full_name", f"%{name.strip()}%")
+        query = query.ilike("full_name", f"%{name_clean}%")
         result = query.limit(5).execute()
         return result.data or []
     except Exception as e:
